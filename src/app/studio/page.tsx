@@ -16,7 +16,7 @@ import {
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { Badge, EmptyState, Panel } from "@/components/ui";
 import { SafeZonePreview } from "@/components/SafeZonePreview";
-import { CREATIVE_FORMATS, FORMAT_BY_ID, OPENING_MOVE_BY_ID } from "@/lib/marketing/catalog";
+import { CREATIVE_FORMATS, FORMAT_BY_ID, OPENING_MOVE_BY_ID, format1080pBriefBlock } from "@/lib/marketing/catalog";
 import type { HookStatus, MutationAxis, Platform, UgcHook } from "@/lib/types";
 
 const STATUS_TONE: Record<HookStatus, "neutral" | "sky" | "amber" | "emerald" | "rose"> = {
@@ -173,6 +173,8 @@ export default function StudioPage() {
       `Hypothesis: ${hook.testHypothesis}`,
       "",
       hook.fullScript,
+      "",
+      format1080pBriefBlock(),
     ].join("\n");
     void navigator.clipboard.writeText(md);
     setNotice("Copied UGC brief to clipboard.");

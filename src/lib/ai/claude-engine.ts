@@ -206,7 +206,8 @@ Hard rules:
 3. Write an onRampScript (seconds 3-15) that logically continues the hook's exact premise before mentioning the product pitch.
 4. Ground every claim in the supplied profile and customer quotes. Never invent testimonials, percentages, clinical results, or unverified features.
 5. Prefer S/A-tier creator formats (founder_story, partnership_ad, vsl_mini, reaction_demo, yapper, amateur_investigation, david_goliath, authority, greenscreen_commentary). Never pick fake_notes_app.
-6. Write falsifiable testHypothesis naming the metric, comparison, audience, and expected direction.`;
+6. Write falsifiable testHypothesis naming the metric, comparison, audience, and expected direction.
+7. Design every shot and editorNote for crisp native 1080p vertical clarity (1080x1920 H.264, 30 or 60 fps, Rec.709 SDR, clean lighting/focus, no blurry digital zoom or double re-compression, high-contrast captions inside y=220..1420).`;
 
 function localGenerateHookDrafts(params: {
   product: ProductProfile;
@@ -318,7 +319,7 @@ function localGenerateHookDrafts(params: {
         visual: visualAction,
         spoken: spokenLine,
         caption: captionText,
-        editorNote: "Static white bold caption with black stroke inside 720×1200 safe band.",
+        editorNote: "Static white bold caption with black stroke inside 720×1200 safe band. Native 1080×1920 H.264, sharp focus/light.",
       },
       {
         timeRange: "3–10s",

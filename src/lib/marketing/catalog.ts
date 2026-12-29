@@ -253,6 +253,46 @@ export const SAFE_ZONE_9_16 = {
   safeHeight: 1200,
 } as const;
 
+export const VIDEO_EXPORT_SPEC_1080P = {
+  resolution: "1080x1920",
+  width: 1080,
+  height: 1920,
+  aspectRatio: "9:16",
+  container: "mp4",
+  videoCodec: "H.264 (AVC High@L4.1)",
+  pixelFormat: "yuv420p",
+  colorSpace: "Rec. 709 (SDR)",
+  fpsOptions: [30, 60] as const,
+  bitrateMbps30fps: "8-12 Mbps (VBR, maxrate 15 Mbps)",
+  bitrateMbps60fps: "12-15 Mbps (VBR, maxrate 18 Mbps)",
+  audioCodec: "AAC-LC stereo, 48 kHz, 192 kbps",
+  fastStart: true,
+  geelarkMaxFileSizeMb: 500,
+  geelarkMaxDurationSec: 360,
+  geelarkLibraryRetentionDays: 30,
+  clarityRules: [
+    "Capture natively at 1080x1920 (or 4K downscaled to 1080x1920); never upscale 720p footage.",
+    "Export once with +faststart; avoid messaging-app roundtrips or double re-encoding.",
+    "Keep captions crisp white bold with dark stroke/box inside the 720x1200 safe band (y=220..1420).",
+    "Use clean daylight or diffused key light, locked exposure/focus, and wipe camera lens before shooting.",
+    "Normalize dialogue cleanly (~-14 LUFS integrated, true peak <= -1 dBTP) with zero clipping.",
+  ],
+} as const;
+
+export function format1080pBriefBlock(): string {
+  const s = VIDEO_EXPORT_SPEC_1080P;
+  return [
+    "## 1080p Clarity & Delivery Spec",
+    `- **Resolution / Aspect:** ${s.width}×${s.height} (${s.aspectRatio}), ${s.container.toUpperCase()} (\`+faststart\`)`,
+    `- **Video Codec / Color:** ${s.videoCodec}, \`${s.pixelFormat}\`, ${s.colorSpace}`,
+    `- **Frame Rate & Bitrate:** 30 fps (${s.bitrateMbps30fps}) or 60 fps (${s.bitrateMbps60fps})`,
+    `- **Audio:** ${s.audioCodec}`,
+    `- **Safe Zone:** ${SAFE_ZONE_9_16.safeWidth}×${SAFE_ZONE_9_16.safeHeight} (\`y=${SAFE_ZONE_9_16.top}..${SAFE_ZONE_9_16.height - SAFE_ZONE_9_16.bottom}\`, \`x=${SAFE_ZONE_9_16.left}..${SAFE_ZONE_9_16.width - SAFE_ZONE_9_16.right}\`)`,
+    `- **GeeLark Upload Ceiling:** <= ${s.geelarkMaxFileSizeMb} MB, <= ${s.geelarkMaxDurationSec / 60} min`,
+    ...s.clarityRules.map((rule) => `- ${rule}`),
+  ].join("\n");
+}
+
 export const EVIDENCE_TIERS: Record<number, { label: string; description: string }> = {
   1: { label: "Tier 1 — Own Account", description: "Converting ad or proven metric win with the same angle/segment" },
   2: { label: "Tier 2 — Verbatim Customer", description: "Recurring review, ad comment, or objection quote from corpus" },

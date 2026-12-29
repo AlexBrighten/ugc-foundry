@@ -13,6 +13,7 @@ import {
 } from "../src/lib/marketing/stats";
 import { lintHookComponents } from "../src/lib/marketing/ai-tells";
 import { evaluateHookPerformance } from "../src/lib/marketing/decision-engine";
+import { VIDEO_EXPORT_SPEC_1080P, format1080pBriefBlock } from "../src/lib/marketing/catalog";
 import { resetDbConnectionForTests } from "../src/lib/db";
 import {
   createProduct,
@@ -243,4 +244,15 @@ test("SQLite repository + decision engine lifecycle works end-to-end", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
     delete process.env.UGC_DB_PATH;
   }
+});
+
+test("1080p delivery spec enforces vertical 1080x1920 clarity requirements", () => {
+  assert.equal(VIDEO_EXPORT_SPEC_1080P.width, 1080);
+  assert.equal(VIDEO_EXPORT_SPEC_1080P.height, 1920);
+  assert.equal(VIDEO_EXPORT_SPEC_1080P.pixelFormat, "yuv420p");
+  const block = format1080pBriefBlock();
+  assert.ok(block.includes("1080×1920"));
+  assert.ok(block.includes("H.264"));
+  assert.ok(block.includes("720×1200"));
+  assert.ok(block.includes("500 MB"));
 });

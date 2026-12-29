@@ -23,7 +23,7 @@ import { generateHookBatch } from "@/lib/ai/claude-engine";
 import { aggregateFunnelMetrics, twoProportionZTest } from "@/lib/marketing/stats";
 import { evaluateHookPerformance } from "@/lib/marketing/decision-engine";
 import { buildEvolutionPlan, executeEvolutionCycle } from "@/lib/evolution";
-import { FORMAT_BY_ID } from "@/lib/marketing/catalog";
+import { FORMAT_BY_ID, format1080pBriefBlock } from "@/lib/marketing/catalog";
 
 export interface McpToolMeta {
   name: string;
@@ -328,6 +328,8 @@ export async function invokeMcpToolDirect(
           ...hook.storyboard.map(
             (b) => `- **${b.timeRange} (${b.beat}):** ${b.visual} | VO: "${b.spoken}" | Cap: "${b.caption}"`
           ),
+          "",
+          format1080pBriefBlock(),
         ].join("\n");
         return finish({ hookId: hook.id, markdown }, `Formatted UGC brief for ${hook.id}`);
       }
