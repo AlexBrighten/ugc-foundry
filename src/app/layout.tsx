@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -34,7 +35,9 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-[#09090b] text-[#f4f4f5] font-sans">
         <WorkspaceProvider>
-          <AppShell>{children}</AppShell>
+          <Suspense fallback={<div className="min-h-screen bg-[#09090b]" />}>
+            <AppShell>{children}</AppShell>
+          </Suspense>
         </WorkspaceProvider>
       </body>
     </html>

@@ -68,8 +68,22 @@ export default function FunnelPage() {
   }, [activeProduct, hookId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!activeProduct) return;
+    let cancelled = false;
+    fetch(`/api/funnel?productId=${activeProduct.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: FunnelResponse | null) => {
+        if (cancelled || !json) return;
+        setData(json);
+        if (json.leaderboard[0]?.hook.id) {
+          setHookId((prev) => prev || json.leaderboard[0].hook.id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProduct]);
 
   const handleSimulate = async () => {
     if (!activeProduct) return;

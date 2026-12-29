@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { z } from "zod";
 import { createProduct, listProducts } from "@/lib/db/repository";
 
@@ -43,6 +44,7 @@ const createProductSchema = z.object({
 });
 
 export async function GET() {
+  await connection();
   return NextResponse.json({ products: listProducts() });
 }
 

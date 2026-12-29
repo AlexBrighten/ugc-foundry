@@ -75,8 +75,24 @@ export default function ExperimentsPage() {
   }, [activeProduct]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!activeProduct) return;
+    let cancelled = false;
+    Promise.all([
+      fetch(`/api/experiments?productId=${activeProduct.id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/hooks?productId=${activeProduct.id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([eJson, hJson]) => {
+        if (cancelled) return;
+        if (eJson) setExperiments(eJson.experiments ?? []);
+        if (hJson) {
+          setHooks((hJson.hooks ?? []).filter((h: UgcHook) => h.status !== "discarded"));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProduct]);
 
   const numArms = Math.max(2, selectedHookIds.length || 2);
   const reqSample = sampleSizePerVariant({

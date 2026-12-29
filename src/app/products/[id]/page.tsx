@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Download, Plus, Save, Trash2 } from "lucide-react";
@@ -14,7 +14,7 @@ import type {
   ProductProfile,
 } from "@/lib/types";
 
-export default function ProductDetailPage() {
+function ProductDetailContent() {
   const params = useParams<{ id: string }>();
   const { refresh } = useWorkspace();
   const [tab, setTab] = useState<"context" | "inputs" | "learnings">("context");
@@ -45,8 +45,21 @@ export default function ProductDetailPage() {
   }, [params.id]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    fetch(`/api/products/${params.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setProduct(data.product);
+        setInputs(data.inputs ?? []);
+        setLearnings(data.learnings ?? []);
+        setChangelog(data.changelog ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id]);
 
   const handleSave = async () => {
     if (!product) return;
@@ -473,3 +486,11 @@ export default function ProductDetailPage() {
 
 const INPUT_CLS =
   "w-full rounded-lg border border-[#282832] bg-[#0b0b0f] px-3 py-2 text-xs text-[#f4f4f5] placeholder-[#52525b] outline-none focus:border-emerald-500/60";
+
+export default function ProductDetailPage() {
+  return (
+    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-[#111114]" />}>
+      <ProductDetailContent />
+    </Suspense>
+  );
+}

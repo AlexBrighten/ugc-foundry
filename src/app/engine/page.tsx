@@ -48,8 +48,18 @@ export default function EnginePage() {
   }, [activeProduct]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!activeProduct) return;
+    let cancelled = false;
+    fetch(`/api/evolution?productId=${activeProduct.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json) setData(json);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProduct]);
 
   const runCycle = async (dryRun: boolean) => {
     if (!activeProduct) return;

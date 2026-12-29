@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { z } from "zod";
 import { getAppSettings, updateAppSettings } from "@/lib/db/repository";
 
@@ -11,6 +12,7 @@ const schema = z.object({
 });
 
 export async function GET() {
+  await connection();
   const settings = getAppSettings();
   const hasGateway = Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
   const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());

@@ -34,7 +34,8 @@ export default function StudioPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | HookStatus>("all");
   const [genCount, setGenCount] = useState(4);
-  const [platform, setPlatform] = useState<Platform>("tiktok");
+  const [platformOverride, setPlatformOverride] = useState<Platform | null>(null);
+  const platform: Platform = platformOverride ?? activeProduct?.primaryPlatform ?? "tiktok";
   const [selectedFormats, setSelectedFormats] = useState<string[]>([
     "reaction_demo",
     "founder_story",
@@ -46,10 +47,6 @@ export default function StudioPage() {
   const [mutateAxis, setMutateAxis] = useState<MutationAxis>("opening_move");
   const [notice, setNotice] = useState<string | null>(null);
   const [discardReason, setDiscardReason] = useState("");
-
-  useEffect(() => {
-    if (activeProduct) setPlatform(activeProduct.primaryPlatform);
-  }, [activeProduct]);
 
   const loadHooks = useCallback(async () => {
     if (!activeProduct) return;
@@ -64,8 +61,23 @@ export default function StudioPage() {
   }, [activeProduct]);
 
   useEffect(() => {
-    void loadHooks();
-  }, [loadHooks]);
+    if (!activeProduct) return;
+    let cancelled = false;
+    fetch(`/api/hooks?productId=${activeProduct.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const list: UgcHook[] = data.hooks ?? [];
+        setHooks(list);
+        setSelectedId((prev) =>
+          prev && list.some((h) => h.id === prev) ? prev : list[0]?.id ?? null
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProduct]);
 
   const handleGenerate = async () => {
     if (!activeProduct) return;
@@ -215,7 +227,7 @@ export default function StudioPage() {
               <div>Platform</div>
               <select
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value as Platform)}
+                onChange={(e) => setPlatformOverride(e.target.value as Platform)}
                 className="rounded-lg border border-[#2a2a35] bg-[#0b0b0f] px-3 py-2 text-xs text-[#f4f4f5]"
               >
                 <option value="tiktok">TikTok</option>

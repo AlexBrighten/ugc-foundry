@@ -217,7 +217,7 @@ export function createProduct(input: CreateProductInput): ProductProfile {
   );
   const now = new Date().toISOString();
   const id = uid("prod");
-  let baseSlug = slugify(input.slug || input.name) || id;
+  const baseSlug = slugify(input.slug || input.name) || id;
   let slug = baseSlug;
   let suffix = 2;
   while (db.prepare(`SELECT 1 FROM products WHERE slug = ?`).get(slug)) {

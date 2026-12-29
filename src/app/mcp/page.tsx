@@ -49,8 +49,24 @@ export default function McpPage() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/mcp/test", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([mJson, sJson]) => {
+        if (cancelled) return;
+        if (mJson) {
+          setTools(mJson.tools ?? []);
+          setLogs(mJson.logs ?? []);
+        }
+        if (sJson) setSettings(sJson.settings);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const selectTool = (meta: ToolMeta) => {
     setSelectedTool(meta.name);

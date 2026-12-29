@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { listMcpLogs } from "@/lib/db/repository";
 import { invokeMcpToolDirect, MCP_TOOL_CATALOG } from "@/lib/mcp/server-factory";
 
 export async function GET() {
+  await connection();
   return NextResponse.json({
     tools: MCP_TOOL_CATALOG,
     logs: listMcpLogs(30),

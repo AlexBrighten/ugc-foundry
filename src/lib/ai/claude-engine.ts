@@ -250,7 +250,7 @@ function localGenerateHookDrafts(params: {
 
     // Pick a format+move+angle combo not in retired blocklist when possible
     let formatId = safeFormats[i % safeFormats.length] ?? "reaction_demo";
-    let move: HookOpeningMove = angle.move;
+    const move: HookOpeningMove = angle.move;
     for (let attempt = 0; attempt < safeFormats.length; attempt++) {
       const candidateFormat = safeFormats[(i + attempt) % safeFormats.length];
       const key = `${candidateFormat}:${move}:${slugify(angle.category)}`;
