@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UGC Foundry
 
-## Getting Started
+Claude-powered **MCP + Next.js** UGC automation studio for managing multiple B2C products (starting empty with a guided 3-product onboarding wizard), grounded 3-component hook generation, diagnostic funnels, statistically rigorous A/B experiments, and an autonomous **discard losers → improve winners** evolution loop.
 
-First, run the development server:
+Frameworks codified from [`coreyhaines31/marketingskills`](https://github.com/coreyhaines31/marketingskills):
+- `product-marketing` — Multi-brand context schema, versioned changelog, learnings ledger, and `.agents/brands/<slug>/product-marketing.md` export.
+- `ad-creative` + `hook-system.md` + `short-form-video-specs.md` + `meta-creative-formats.md` — 3-component no-duplication hooks (`visualAction` + `spokenLine` + `captionText`), 13 tiered creator formats (S–F), and 1080×1920 safe-zone preview (`720×1200` band, y=220..1420).
+- `ai-tells.md` — Live copy linter banning contrast reveals, negation lists, em dashes in short copy, hook slop, CTA slop, and duplicate caption/spoken text.
+- `ads` / `meta-decision-system.md` — TCPL/CPA-anchored ad-count ceiling, data gates (`≥1,000 impr` or `≥3× target CPA`), fatigue bands, and kill/graduate/scale rules.
+- `ab-testing` / `sample-size-guide.md` — Structured hypotheses, ICE scores, Bonferroni-adjusted sample sizes, two-proportion z-tests, and 95% confidence intervals.
+- `analytics` — Sums raw counts over matched closed windows instead of averaging row rates.
+- `marketing-loops` / `loop-guardrails.md` — Tier 1 (dry-run / draft) vs Tier 2 (gated apply) with a global kill switch.
+
+## Quick Start
 
 ```bash
+npm install
+cp .env.example .env.local   # optional: add AI_GATEWAY_API_KEY or ANTHROPIC_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`. The local SQLite database (`data/ugc-foundry.db`, powered by Node 24 `node:sqlite`) initializes automatically with zero products so you can onboard your 3 B2C products cleanly.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without an API key, UGC Foundry runs a clearly labeled **Local Grounded Engine** so you can test every workflow immediately. Adding `AI_GATEWAY_API_KEY` or `ANTHROPIC_API_KEY` enables live Claude (`claude-sonnet-5-6` by default, switchable in `/mcp`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Connecting the MCP Server (13 Tools)
 
-## Learn More
+### Option A: Claude Desktop / Claude Code (`stdio`)
 
-To learn more about Next.js, take a look at the following resources:
+```json
+{
+  "mcpServers": {
+    "ugc-foundry": {
+      "command": "npx",
+      "args": ["tsx", "mcp-server/index.ts"],
+      "cwd": "c:\\Users\\theal\\OneDrive\\Desktop\\ugc-foundry"
+    }
+  }
+}
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Option B: Streamable HTTP (`/api/mcp`)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+While `npm run dev` (or `npm start`) is running:
 
-## Deploy on Vercel
+```json
+{
+  "mcpServers": {
+    "ugc-foundry-http": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Set `MCP_API_TOKEN` in `.env.local` to require `Authorization: Bearer <token>` on `/api/mcp`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+- `npm run dev` — Start Next.js studio at `localhost:3000`
+- `npm run build` — Production build
+- `npm run typecheck` — TypeScript check
+- `npm test` — Run unit tests (`tests/*.test.ts`)
+- `npm run mcp` — Start standalone stdio MCP server
