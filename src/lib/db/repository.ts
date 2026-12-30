@@ -6,6 +6,9 @@ import type {
   Experiment,
   ExperimentVariant,
   FailureStage,
+  GeelarkProfile,
+  GeelarkTask,
+  GeelarkTaskStatus,
   GroundedInput,
   GroundedInputKind,
   HookStatus,
@@ -50,7 +53,7 @@ function rowToProduct(r: Record<string, unknown>): ProductProfile {
     hardFloorRoas: Number(r.hard_floor_roas ?? 1.5),
     monthlyBudget: Number(r.monthly_budget ?? 0),
     dailyBudget: Number(r.daily_budget ?? 0),
-    primaryPlatform: (r.primary_platform as Platform) || "tiktok",
+    primaryPlatform: (r.primary_platform as Platform) || "instagram_reels",
     landingPageUrl: String(r.landing_page_url ?? ""),
     approvedCta: String(r.approved_cta ?? ""),
     accountState: r.account_state === "scaling" ? "scaling" : "exploration",
@@ -99,7 +102,7 @@ function rowToHook(r: Record<string, unknown>): UgcHook {
     mutationAxis: String(r.mutation_axis ?? "none") as UgcHook["mutationAxis"],
     mutationNote: String(r.mutation_note ?? ""),
     status: String(r.status ?? "draft") as HookStatus,
-    platform: String(r.platform ?? "tiktok") as Platform,
+    platform: String(r.platform ?? "instagram_reels") as Platform,
     formatId: String(r.format_id ?? "reaction_demo"),
     formatTier: String(r.format_tier ?? "A") as UgcHook["formatTier"],
     productionTier: String(r.production_tier ?? "T2") as UgcHook["productionTier"],
@@ -138,7 +141,7 @@ function rowToMetric(r: Record<string, unknown>): MetricSnapshot {
     hookId: String(r.hook_id),
     windowStart: String(r.window_start),
     windowEnd: String(r.window_end),
-    platform: String(r.platform ?? "tiktok") as Platform,
+    platform: String(r.platform ?? "instagram_reels") as Platform,
     spend: Number(r.spend ?? 0),
     impressions: Number(r.impressions ?? 0),
     reach: Number(r.reach ?? 0),
@@ -265,7 +268,7 @@ export function createProduct(input: CreateProductInput): ProductProfile {
     hardFloorRoas,
     monthlyBudget,
     dailyBudget,
-    input.primaryPlatform ?? "tiktok",
+    input.primaryPlatform ?? "instagram_reels",
     input.landingPageUrl ?? "",
     input.approvedCta ?? "",
     input.accountState ?? "exploration",
@@ -782,7 +785,12 @@ export function listEvolutionRuns(productId: string): EvolutionRun[] {
       id: String(r.id),
       productId: String(r.product_id),
       mode: r.mode === "applied" ? "applied" : "dry_run",
-      engine: r.engine === "claude" ? "claude" : "local_heuristic",
+      engine:
+        r.engine === "claude"
+          ? "claude"
+          : r.engine === "gemini"
+            ? "gemini"
+            : "local_heuristic",
       evaluatedCount: Number(r.evaluated_count ?? 0),
       discardedHookIds: parseJson<string[]>(r.discarded_hook_ids_json, []),
       winnerHookIds: parseJson<string[]>(r.winner_hook_ids_json, []),
@@ -1081,4 +1089,257 @@ ${learnings.length ? learnings.map((l) => `| ${l.createdAt.slice(0, 10)} | ${l.l
 ## Changelog
 ${changelog.map((c) => `- v${c.docVersion} (${c.date}) — ${c.summary}`).join("\n")}
 `;
+}
+
+// -------------------------
+// GeeLark Profiles & Tasks
+// -------------------------
+
+function rowToGeelarkProfile(r: Record<string, unknown>): GeelarkProfile {
+  return {
+    id: String(r.id),
+    productId: String(r.product_id),
+    platform: String(r.platform ?? "instagram_reels") as Platform,
+    phoneId: String(r.phone_id),
+    phoneName: String(r.phone_name ?? ""),
+    proxyRegion: String(r.proxy_region ?? ""),
+    isActive: Boolean(r.is_active),
+    lastSyncedAt: String(r.last_synced_at),
+  };
+}
+
+function rowToGeelarkTask(r: Record<string, unknown>): GeelarkTask {
+  return {
+    id: String(r.id),
+    productId: String(r.product_id),
+    hookId: String(r.hook_id),
+    phoneId: String(r.phone_id),
+    platform: String(r.platform ?? "instagram_reels") as Platform,
+    endpointPath: String(r.endpoint_path ?? ""),
+    taskId: r.task_id ? String(r.task_id) : null,
+    traceId: String(r.trace_id),
+    resourceUrl: String(r.resource_url ?? ""),
+    width: r.width === null || r.width === undefined ? null : Number(r.width),
+    height: r.height === null || r.height === undefined ? null : Number(r.height),
+    codec: r.codec ? String(r.codec) : null,
+    fileSizeBytes:
+      r.file_size_bytes === null || r.file_size_bytes === undefined
+        ? null
+        : Number(r.file_size_bytes),
+    durationSec:
+      r.duration_sec === null || r.duration_sec === undefined
+        ? null
+        : Number(r.duration_sec),
+    caption: String(r.caption ?? ""),
+    ftcDisclosure: String(r.ftc_disclosure ?? ""),
+    scheduledAt: r.scheduled_at ? String(r.scheduled_at) : null,
+    status: String(r.status ?? "draft") as GeelarkTaskStatus,
+    dryRun: Boolean(r.dry_run),
+    lastError: r.last_error ? String(r.last_error) : null,
+    rawResponse: parseJson<Record<string, unknown>>(r.raw_response_json, {}),
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+export function listGeelarkProfiles(productId?: string): GeelarkProfile[] {
+  const db = getDb();
+  const rows = productId
+    ? (db
+        .prepare("SELECT * FROM geelark_profiles WHERE product_id = ? ORDER BY last_synced_at DESC")
+        .all(productId) as Record<string, unknown>[])
+    : (db
+        .prepare("SELECT * FROM geelark_profiles ORDER BY last_synced_at DESC")
+        .all() as Record<string, unknown>[]);
+  return rows.map(rowToGeelarkProfile);
+}
+
+export function upsertGeelarkProfile(input: {
+  productId: string;
+  platform: Platform;
+  phoneId: string;
+  phoneName?: string;
+  proxyRegion?: string;
+  isActive?: boolean;
+}): GeelarkProfile {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const existing = db
+    .prepare("SELECT id FROM geelark_profiles WHERE phone_id = ?")
+    .get(input.phoneId) as Record<string, unknown> | undefined;
+  const id = existing ? String(existing.id) : uid("glp");
+
+  if (existing) {
+    db.prepare(`
+      UPDATE geelark_profiles
+      SET product_id = ?, platform = ?, phone_name = ?, proxy_region = ?, is_active = ?, last_synced_at = ?
+      WHERE phone_id = ?
+    `).run(
+      input.productId,
+      input.platform,
+      input.phoneName ?? "",
+      input.proxyRegion ?? "",
+      input.isActive === false ? 0 : 1,
+      now,
+      input.phoneId
+    );
+  } else {
+    db.prepare(`
+      INSERT INTO geelark_profiles (id, product_id, platform, phone_id, phone_name, proxy_region, is_active, last_synced_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      input.productId,
+      input.platform,
+      input.phoneId,
+      input.phoneName ?? "",
+      input.proxyRegion ?? "",
+      input.isActive === false ? 0 : 1,
+      now
+    );
+  }
+
+  const row = db
+    .prepare("SELECT * FROM geelark_profiles WHERE phone_id = ?")
+    .get(input.phoneId) as Record<string, unknown>;
+  return rowToGeelarkProfile(row);
+}
+
+export function deleteGeelarkProfile(phoneId: string): boolean {
+  const db = getDb();
+  const res = db.prepare("DELETE FROM geelark_profiles WHERE phone_id = ?").run(phoneId);
+  return Number(res.changes ?? 0) > 0;
+}
+
+export function listGeelarkTasks(filters?: {
+  productId?: string;
+  hookId?: string;
+  limit?: number;
+}): GeelarkTask[] {
+  const db = getDb();
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (filters?.productId) {
+    where.push("product_id = ?");
+    params.push(filters.productId);
+  }
+  if (filters?.hookId) {
+    where.push("hook_id = ?");
+    params.push(filters.hookId);
+  }
+  const limit = Math.min(Math.max(1, filters?.limit ?? 50), 200);
+  const sql = `SELECT * FROM geelark_tasks${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at DESC LIMIT ?`;
+  params.push(limit);
+  const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
+  return rows.map(rowToGeelarkTask);
+}
+
+export function getGeelarkTaskByExternalId(taskId: string): GeelarkTask | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM geelark_tasks WHERE task_id = ?")
+    .get(taskId) as Record<string, unknown> | undefined;
+  return row ? rowToGeelarkTask(row) : null;
+}
+
+export function createGeelarkTask(input: {
+  productId: string;
+  hookId: string;
+  phoneId: string;
+  platform: Platform;
+  endpointPath: string;
+  taskId?: string | null;
+  traceId: string;
+  resourceUrl: string;
+  width?: number | null;
+  height?: number | null;
+  codec?: string | null;
+  fileSizeBytes?: number | null;
+  durationSec?: number | null;
+  caption: string;
+  ftcDisclosure?: string;
+  scheduledAt?: string | null;
+  status: GeelarkTaskStatus;
+  dryRun: boolean;
+  lastError?: string | null;
+  rawResponse?: Record<string, unknown>;
+}): GeelarkTask {
+  const db = getDb();
+  const id = uid("glt");
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO geelark_tasks (
+      id, product_id, hook_id, phone_id, platform, endpoint_path, task_id, trace_id,
+      resource_url, width, height, codec, file_size_bytes, duration_sec,
+      caption, ftc_disclosure, scheduled_at, status, dry_run, last_error,
+      raw_response_json, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    input.productId,
+    input.hookId,
+    input.phoneId,
+    input.platform,
+    input.endpointPath,
+    input.taskId ?? null,
+    input.traceId,
+    input.resourceUrl,
+    input.width ?? null,
+    input.height ?? null,
+    input.codec ?? null,
+    input.fileSizeBytes ?? null,
+    input.durationSec ?? null,
+    input.caption,
+    input.ftcDisclosure ?? "",
+    input.scheduledAt ?? null,
+    input.status,
+    input.dryRun ? 1 : 0,
+    input.lastError ?? null,
+    JSON.stringify(input.rawResponse ?? {}),
+    now,
+    now
+  );
+  const row = db
+    .prepare("SELECT * FROM geelark_tasks WHERE id = ?")
+    .get(id) as Record<string, unknown>;
+  return rowToGeelarkTask(row);
+}
+
+export function updateGeelarkTask(
+  id: string,
+  patch: Partial<{
+    taskId: string | null;
+    status: GeelarkTaskStatus;
+    lastError: string | null;
+    resourceUrl: string;
+    rawResponse: Record<string, unknown>;
+  }>
+): GeelarkTask | null {
+  const db = getDb();
+  const current = db
+    .prepare("SELECT * FROM geelark_tasks WHERE id = ?")
+    .get(id) as Record<string, unknown> | undefined;
+  if (!current) return null;
+
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE geelark_tasks
+    SET task_id = ?, status = ?, last_error = ?, resource_url = ?, raw_response_json = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    patch.taskId !== undefined ? patch.taskId : (current.task_id as string | null),
+    patch.status ?? String(current.status),
+    patch.lastError !== undefined ? patch.lastError : (current.last_error as string | null),
+    patch.resourceUrl ?? String(current.resource_url ?? ""),
+    patch.rawResponse !== undefined
+      ? JSON.stringify(patch.rawResponse)
+      : String(current.raw_response_json ?? "{}"),
+    now,
+    id
+  );
+
+  const row = db
+    .prepare("SELECT * FROM geelark_tasks WHERE id = ?")
+    .get(id) as Record<string, unknown>;
+  return rowToGeelarkTask(row);
 }

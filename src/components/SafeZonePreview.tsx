@@ -59,7 +59,7 @@ export function SafeZonePreview({ hook }: { hook: UgcHook }) {
             {activeBeat.timeRange} · {activeBeat.beat.replace("_", " ")}
           </div>
 
-          {/* Static TikTok caption inside safe band */}
+          {/* Static Reels/Shorts caption inside safe band */}
           <p className="tiktok-caption mt-4 max-w-[165px] break-words text-[17px]">
             {activeBeat.caption || hook.captionText}
           </p>

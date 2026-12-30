@@ -44,7 +44,7 @@ export default function OnboardingPage() {
   const [category, setCategory] = useState("");
   const [businessModel, setBusinessModel] = useState("DTC / Subscription");
   const [color, setColor] = useState<string>(PRODUCT_COLORS[products.length % PRODUCT_COLORS.length]);
-  const [primaryPlatform, setPrimaryPlatform] = useState<Platform>("tiktok");
+  const [primaryPlatform, setPrimaryPlatform] = useState<Platform>("instagram_reels");
   const [landingPageUrl, setLandingPageUrl] = useState("");
   const [aov, setAov] = useState("48");
   const [grossMarginPct, setGrossMarginPct] = useState("70");
@@ -354,10 +354,10 @@ export default function OnboardingPage() {
                   onChange={(e) => setPrimaryPlatform(e.target.value as Platform)}
                   className={INPUT_CLS}
                 >
-                  <option value="tiktok">TikTok (9:16)</option>
                   <option value="instagram_reels">Instagram Reels (9:16)</option>
-                  <option value="meta_feed">Meta Feed (FB/IG)</option>
                   <option value="youtube_shorts">YouTube Shorts (9:16)</option>
+                  <option value="meta_feed">Meta Feed (FB/IG)</option>
+                  <option value="tiktok">TikTok (9:16)</option>
                 </select>
               </Field>
               <Field label="Business Model">
@@ -616,7 +616,7 @@ export default function OnboardingPage() {
                   <input
                     value={inpSource}
                     onChange={(e) => setInpSource(e.target.value)}
-                    placeholder="e.g. Trustpilot #42, TikTok Comment"
+                    placeholder="e.g. Play Store Review, Instagram Comment"
                     className={INPUT_CLS}
                   />
                 </Field>

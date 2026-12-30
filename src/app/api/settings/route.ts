@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { z } from "zod";
 import { getAppSettings, updateAppSettings } from "@/lib/db/repository";
+import { getClaudeRuntimeInfo, getGeminiApiKey } from "@/lib/ai/claude-engine";
 
 const schema = z.object({
   claudeModel: z.string().min(3).max(100).optional(),
@@ -14,13 +15,17 @@ const schema = z.object({
 export async function GET() {
   await connection();
   const settings = getAppSettings();
-  const hasGateway = Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
-  const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  const runtime = getClaudeRuntimeInfo(settings.claudeModel);
   return NextResponse.json({
     settings,
     aiStatus: {
-      live: hasGateway || hasAnthropic,
-      provider: hasGateway ? "vercel_ai_gateway" : hasAnthropic ? "anthropic_direct" : "local_heuristic",
+      live: runtime.live,
+      provider: runtime.provider,
+      engine: runtime.engine,
+      model: runtime.modelId,
+      hasGeminiKey: Boolean(getGeminiApiKey()),
+      hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+      hasGatewayKey: Boolean(process.env.AI_GATEWAY_API_KEY?.trim()),
       hasMcpToken: Boolean(process.env.MCP_API_TOKEN?.trim()),
     },
   });

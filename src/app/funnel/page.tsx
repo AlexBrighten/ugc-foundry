@@ -382,7 +382,7 @@ export default function FunnelPage() {
         ) : (
           <div className="py-12 text-center text-xs text-[#71717a]">
             No metrics ingested yet. Click <strong>Simulate 14d Data</strong> to test the funnel or
-            import a real CSV from Meta / TikTok Ads.
+            import a real CSV from Meta / Google Ads.
           </div>
         )}
       </Panel>

@@ -11,12 +11,15 @@ import {
   getHook,
   getProduct,
   listExperiments,
+  listGeelarkProfiles,
+  listGeelarkTasks,
   listGroundedInputs,
   listHooks,
   listLearnings,
   listMetricSnapshots,
   listProducts,
   logMcpCall,
+  updateGeelarkTask,
   updateProduct,
 } from "@/lib/db/repository";
 import { generateHookBatch } from "@/lib/ai/claude-engine";
@@ -24,6 +27,9 @@ import { aggregateFunnelMetrics, twoProportionZTest } from "@/lib/marketing/stat
 import { evaluateHookPerformance } from "@/lib/marketing/decision-engine";
 import { buildEvolutionPlan, executeEvolutionCycle } from "@/lib/evolution";
 import { FORMAT_BY_ID, format1080pBriefBlock } from "@/lib/marketing/catalog";
+import { getGeelarkConfigStatus, queryGeelarkTasks } from "@/lib/geelark/client";
+import { publishHookToGeelark } from "@/lib/geelark/publish-service";
+import { generateVideoPromptBundle } from "@/lib/ai/video-prompts";
 
 export interface McpToolMeta {
   name: string;
@@ -54,7 +60,7 @@ export const MCP_TOOL_CATALOG: McpToolMeta[] = [
       oneLiner: "Short concrete positioning line",
       aov: 49,
       targetCpa: 22,
-      primaryPlatform: "tiktok",
+      primaryPlatform: "instagram_reels",
     },
   },
   {
@@ -72,13 +78,19 @@ export const MCP_TOOL_CATALOG: McpToolMeta[] = [
     name: "generate_hook_matrix",
     tier: "tier1_draft",
     description: "Generate grounded 3-component UGC hooks (Visual + Spoken + Safe-Zone Caption), linted for AI tells and retired blocklist.",
-    sampleArgs: { productId: "prod_...", count: 4, platform: "tiktok" },
+    sampleArgs: { productId: "prod_...", count: 4, platform: "instagram_reels" },
   },
   {
     name: "generate_ugc_brief",
     tier: "read",
     description: "Format a hook into a production-ready 9:16 creator brief & storyboard.",
     sampleArgs: { hookId: "hook_..." },
+  },
+  {
+    name: "generate_video_prompts",
+    tier: "read",
+    description: "Convert a hook and its storyboard into ready-to-paste 9:16 1080x1920 AI video prompts (GeeLark AIGC, Kling, Seedance, Veo) plus reference frame & negative prompts.",
+    sampleArgs: { hookId: "hook_...", target: "geelark_aigc", mode: "image_to_video" },
   },
   {
     name: "record_metrics",
@@ -148,6 +160,29 @@ export const MCP_TOOL_CATALOG: McpToolMeta[] = [
     tier: "read",
     description: "Export canonical marketingskills .agents/brands/<slug>/product-marketing.md content.",
     sampleArgs: { productId: "prod_..." },
+  },
+  {
+    name: "list_geelark_phones",
+    tier: "read",
+    description: "Return GeeLark configuration status and cloud phone mappings (never exposes API tokens).",
+    sampleArgs: { productId: "prod_..." },
+  },
+  {
+    name: "publish_hook_to_geelark",
+    tier: "tier2_gated",
+    description: "Preview (dryRun=true default) or schedule an approved hook + 1080x1920 video URL to a GeeLark cloud phone.",
+    sampleArgs: {
+      productId: "prod_...",
+      hookId: "hook_...",
+      videoUrl: "https://example.com/hook-1080p.mp4",
+      dryRun: true,
+    },
+  },
+  {
+    name: "get_geelark_task_status",
+    tier: "read",
+    description: "List GeeLark publish tasks and optionally refresh active statuses via /open/v1/task/query.",
+    sampleArgs: { productId: "prod_...", refresh: false },
   },
 ];
 
@@ -272,7 +307,7 @@ export async function invokeMcpToolDirect(
           category: typeof args.category === "string" ? args.category : undefined,
           aov: typeof args.aov === "number" ? args.aov : undefined,
           targetCpa: typeof args.targetCpa === "number" ? args.targetCpa : undefined,
-          primaryPlatform: (args.primaryPlatform as never) || "tiktok",
+          primaryPlatform: (args.primaryPlatform as never) || "instagram_reels",
           approvedCta: typeof args.approvedCta === "string" ? args.approvedCta : undefined,
         });
         return finish({ product: created }, `Created product ${created.name}`);
@@ -332,6 +367,22 @@ export async function invokeMcpToolDirect(
           format1080pBriefBlock(),
         ].join("\n");
         return finish({ hookId: hook.id, markdown }, `Formatted UGC brief for ${hook.id}`);
+      }
+      case "generate_video_prompts": {
+        const hook = getHook(String(args.hookId ?? ""));
+        if (!hook) return finish({ error: "Hook not found" }, "Hook not found", true);
+        const p = getProduct(hook.productId);
+        if (!p) return finish({ error: "Product not found" }, "Product not found", true);
+        const bundle = generateVideoPromptBundle({
+          hook,
+          product: p,
+          target: (args.target as never) || "geelark_aigc",
+          mode: (args.mode as never) || "image_to_video",
+        });
+        return finish(
+          bundle,
+          `Generated ${bundle.clips.length} ${bundle.targetLabel} video prompt(s) for ${hook.id}`
+        );
       }
       case "record_metrics": {
         const p = getProduct(String(args.productId ?? ""));
@@ -472,6 +523,61 @@ export async function invokeMcpToolDirect(
         if (!md) return finish({ error: "Product not found" }, "Product not found", true);
         return finish({ markdown: md }, "Exported product-marketing.md");
       }
+      case "list_geelark_phones": {
+        const pid = typeof args.productId === "string" && args.productId ? args.productId : undefined;
+        const profiles = listGeelarkProfiles(pid);
+        return finish(
+          { config: getGeelarkConfigStatus(), count: profiles.length, profiles },
+          `Listed ${profiles.length} GeeLark phone mapping(s)`
+        );
+      }
+      case "publish_hook_to_geelark": {
+        const res = await publishHookToGeelark({
+          productId: String(args.productId ?? ""),
+          hookId: String(args.hookId ?? ""),
+          phoneId: typeof args.phoneId === "string" ? args.phoneId : undefined,
+          platform: args.platform as never,
+          videoUrl: typeof args.videoUrl === "string" ? args.videoUrl : undefined,
+          captionOverride: typeof args.captionOverride === "string" ? args.captionOverride : undefined,
+          scheduledAtIso: typeof args.scheduledAtIso === "string" ? args.scheduledAtIso : undefined,
+          dryRun: args.dryRun !== false,
+          approved: args.approved === true,
+        });
+        return finish(
+          res,
+          `${res.task.dryRun ? "Dry-run preview" : "Scheduled"} GeeLark task for hook ${res.task.hookId}`
+        );
+      }
+      case "get_geelark_task_status": {
+        const pid = typeof args.productId === "string" && args.productId ? args.productId : undefined;
+        const hid = typeof args.hookId === "string" && args.hookId ? args.hookId : undefined;
+        let tasks = listGeelarkTasks({ productId: pid, hookId: hid, limit: 50 });
+        if (args.refresh === true) {
+          const pollable = tasks.filter(
+            (t) =>
+              !t.dryRun &&
+              Boolean(t.taskId) &&
+              (t.status === "waiting" || t.status === "executing" || t.status === "uploading")
+          );
+          if (pollable.length > 0) {
+            const { items } = await queryGeelarkTasks(pollable.map((t) => t.taskId!));
+            for (const remote of items) {
+              const local = pollable.find((t) => t.taskId === remote.taskId);
+              if (!local) continue;
+              const errText = remote.failDesc
+                ? `${remote.failCode ? `[${remote.failCode}] ` : ""}${remote.failDesc}`
+                : null;
+              updateGeelarkTask(local.id, {
+                status: remote.status,
+                lastError: errText,
+                rawResponse: remote.raw,
+              });
+            }
+            tasks = listGeelarkTasks({ productId: pid, hookId: hid, limit: 50 });
+          }
+        }
+        return finish({ count: tasks.length, tasks }, `Returned ${tasks.length} GeeLark task(s)`);
+      }
       default:
         return finish({ error: `Unknown tool: ${toolName}` }, "Unknown tool", true);
     }
@@ -588,6 +694,24 @@ export function createUgcMcpServer(transport: "stdio" | "http" = "stdio"): McpSe
         const res = await invokeMcpToolDirect("generate_ugc_brief", args, transport);
         if (res.isError) throw new Error(JSON.stringify(res.payload));
         return { payload: res.payload, summary: `Brief for ${args.hookId}` };
+      })
+  );
+
+  server.registerTool(
+    "generate_video_prompts",
+    {
+      description: "Generate ready-to-paste 9:16 1080x1920 AI video prompts (GeeLark AIGC, Kling, Seedance, Veo) from a hook and storyboard.",
+      inputSchema: {
+        hookId: z.string(),
+        target: z.enum(["geelark_aigc", "kling", "seedance", "veo"]).optional(),
+        mode: z.enum(["text_to_video", "image_to_video"]).optional(),
+      },
+    },
+    (args) =>
+      runLogged("generate_video_prompts", transport, null, async () => {
+        const res = await invokeMcpToolDirect("generate_video_prompts", args, transport);
+        if (res.isError) throw new Error(JSON.stringify(res.payload));
+        return { payload: res.payload, summary: `Video prompts for ${args.hookId}` };
       })
   );
 
@@ -716,6 +840,62 @@ export function createUgcMcpServer(transport: "stdio" | "http" = "stdio"): McpSe
         const res = await invokeMcpToolDirect("export_product_marketing_md", args, transport);
         if (res.isError) throw new Error(JSON.stringify(res.payload));
         return { payload: res.payload, summary: "Exported markdown" };
+      })
+  );
+
+  server.registerTool(
+    "list_geelark_phones",
+    {
+      description: "Return GeeLark configuration status and mapped cloud phone profiles.",
+      inputSchema: { productId: z.string().optional() },
+    },
+    (args) =>
+      runLogged("list_geelark_phones", transport, args.productId ?? null, async () => {
+        const res = await invokeMcpToolDirect("list_geelark_phones", args, transport);
+        if (res.isError) throw new Error(JSON.stringify(res.payload));
+        return { payload: res.payload, summary: "Listed GeeLark phones" };
+      })
+  );
+
+  server.registerTool(
+    "publish_hook_to_geelark",
+    {
+      description: "Preview (dryRun=true default) or schedule an approved hook video to a GeeLark cloud phone.",
+      inputSchema: {
+        productId: z.string(),
+        hookId: z.string(),
+        phoneId: z.string().optional(),
+        platform: z.enum(["tiktok", "instagram_reels", "meta_feed", "youtube_shorts"]).optional(),
+        videoUrl: z.string().optional(),
+        captionOverride: z.string().optional(),
+        scheduledAtIso: z.string().optional(),
+        dryRun: z.boolean().optional(),
+        approved: z.boolean().optional(),
+      },
+    },
+    (args) =>
+      runLogged("publish_hook_to_geelark", transport, args.productId, async () => {
+        const res = await invokeMcpToolDirect("publish_hook_to_geelark", args, transport);
+        if (res.isError) throw new Error(JSON.stringify(res.payload));
+        return { payload: res.payload, summary: `GeeLark publish dryRun=${args.dryRun !== false}` };
+      })
+  );
+
+  server.registerTool(
+    "get_geelark_task_status",
+    {
+      description: "List GeeLark publish tasks and optionally refresh active statuses from GeeLark.",
+      inputSchema: {
+        productId: z.string().optional(),
+        hookId: z.string().optional(),
+        refresh: z.boolean().optional(),
+      },
+    },
+    (args) =>
+      runLogged("get_geelark_task_status", transport, args.productId ?? null, async () => {
+        const res = await invokeMcpToolDirect("get_geelark_task_status", args, transport);
+        if (res.isError) throw new Error(JSON.stringify(res.payload));
+        return { payload: res.payload, summary: "Fetched GeeLark task statuses" };
       })
   );
 

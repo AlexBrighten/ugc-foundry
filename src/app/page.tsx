@@ -44,7 +44,11 @@ export default function OverviewPage() {
             <Badge tone="emerald">3-Product B2C Studio</Badge>
             <Badge tone="sky">Claude + MCP Ready</Badge>
             <Badge tone={aiStatus?.live ? "emerald" : "amber"}>
-              {aiStatus?.live ? "Claude Live Connected" : "Local Grounded Fallback Active"}
+              {aiStatus?.live
+                ? aiStatus.engine === "gemini" || aiStatus.provider === "google_gemini"
+                  ? "Gemini Live Connected"
+                  : "Claude Live Connected"
+                : "Local Grounded Fallback Active"}
             </Badge>
           </div>
 

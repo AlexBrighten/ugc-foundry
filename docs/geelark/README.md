@@ -1,6 +1,6 @@
 # GeeLark Integration Guide for UGC Foundry
 
-> **Status:** Planned integration (not yet implemented in this codebase).
+> **Status:** Implemented (`src/lib/geelark/`, `/geelark`, `/api/geelark/*`, and 3 MCP tools). Add `GEELARK_API_TOKEN` to `.env.local` and click **Test & Sync Phones** on `/geelark` to verify whether your GeeLark **Base** plan enables Open API access (some automation/API endpoints may require **Pro**).
 
 This guide explains how to connect **UGC Foundry** to [GeeLark](https://www.geelark.com/) via GeeLark's Open API so approved UGC hooks can be published through isolated Android cloud phones (e.g., TikTok, Instagram Reels, YouTube Shorts) while preserving **native 1080p (`1080×1920`) clarity** end-to-end.
 
@@ -15,7 +15,7 @@ This guide explains how to connect **UGC Foundry** to [GeeLark](https://www.geel
 | **Cloud Phone Profiles** | Pre-create Android cloud phone profiles assigned to clean residential/mobile proxies and already logged into the target TikTok / Instagram / YouTube accounts. |
 | **Node.js 24+ & Repo Setup** | Same runtime as UGC Foundry (`node:sqlite`, `next@16`, `zod@4`). |
 | **`ffmpeg` / `ffprobe` (Recommended)** | Used before upload to normalize and verify `1080×1920` H.264 clarity, audio loudness, and file size. |
-| **Finished `.mp4` Media** | UGC Foundry outputs text scripts, storyboards, and briefs — you supply or generate the actual `.mp4` before calling GeeLark. |
+| **Finished `.mp4` Media** | UGC Foundry outputs text scripts, storyboards, briefs, and copy-paste **AI Video Prompts** (in `/studio` and via `generate_video_prompts` / `GET /api/hooks/[id]/prompts`) — generate or shoot the actual `.mp4` before calling GeeLark. |
 
 ---
 
@@ -304,13 +304,14 @@ CREATE TABLE IF NOT EXISTS geelark_tasks (
 
 ## 8. Implementation Checklist
 
-- [ ] Confirm exact RPA publish endpoints & payload fields in [`GeeLark/geelark-openapi`](https://github.com/GeeLark/geelark-openapi) (`docs/en/`) for each target platform.
-- [ ] Add `GEELARK_*` env vars to `.env.example` and configure `.env.local` with a paid Base/Pro token.
-- [ ] Add `src/lib/geelark/client.ts` (with `mock`/`fetch` unit tests in `tests/`).
-- [ ] Add `src/lib/geelark/media-check.ts` enforcing `VIDEO_EXPORT_SPEC_1080P` (`1080×1920`, `h264`, `yuv420p`, `<= 500 MB`, `<= 360 s`).
-- [ ] Add `geelark_profiles` and `geelark_tasks` tables in `src/lib/db/index.ts` and repository helpers in `src/lib/db/repository.ts`.
-- [ ] Implement `/api/geelark/phones`, `/api/geelark/publish`, `/api/geelark/tasks`, and optional `/api/geelark/webhook`.
-- [ ] Register `list_geelark_phones`, `publish_hook_to_geelark` (`tier2_gated`), and `get_geelark_task_status` in `src/lib/mcp/server-factory.ts`.
-- [ ] Add UI phone mapping (`/products/[id]`) and **Attach 1080p MP4 & Schedule** modal (`/studio`).
+- [x] Add `GEELARK_*` env vars to `.env.example` (set `GEELARK_API_TOKEN` in `.env.local`).
+- [x] Add `src/lib/geelark/client.ts` (with mocked `fetch` unit tests in `tests/geelark.test.ts`).
+- [x] Add `src/lib/geelark/media-check.ts` enforcing `VIDEO_EXPORT_SPEC_1080P` (`1080×1920`, `h264`, `yuv420p`, `<= 500 MB`, `<= 360 s`; degrades gracefully when `ffprobe` is not installed).
+- [x] Add `geelark_profiles` and `geelark_tasks` tables in `src/lib/db/index.ts` and repository helpers in `src/lib/db/repository.ts`.
+- [x] Implement `/api/geelark/phones`, `/api/geelark/publish`, `/api/geelark/tasks`, and `/api/geelark/webhook`.
+- [x] Register `list_geelark_phones`, `publish_hook_to_geelark` (`tier2_gated`), and `get_geelark_task_status` in `src/lib/mcp/server-factory.ts`.
+- [x] Add `/geelark` console UI (phone sync/binding, dry-run/live publish, task history) and **Send to GeeLark** button on `/studio`.
+- [ ] Put your live `GEELARK_API_TOKEN` in `.env.local`, click **Test & Sync Phones** on `/geelark`, and confirm exact RPA endpoint paths match your GeeLark plan/workspace.
+- [ ] Install `ffmpeg`/`ffprobe` locally if you want automatic pre-upload `1080×1920` probing.
 - [ ] Enable **high-quality / HD uploads** inside TikTok and Instagram on every target cloud phone profile.
 - [ ] Decide how post-publish performance metrics sync back into `POST /api/metrics`.

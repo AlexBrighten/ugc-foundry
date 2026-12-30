@@ -13,11 +13,16 @@ interface ToolMeta {
   sampleArgs: Record<string, unknown>;
 }
 
-const CLAUDE_MODELS = [
-  "claude-sonnet-5-6",
-  "claude-opus-5-6",
-  "claude-haiku-5-5",
-  "claude-sonnet-4-6",
+const AI_MODELS = [
+  { group: "Google Gemini", id: "gemini-4-hydrogen", label: "gemini-4-hydrogen (free tier · most advanced)" },
+  { group: "Google Gemini", id: "gemini-4-helium", label: "gemini-4-helium (Gemini 4 · may hit 503 spikes)" },
+  { group: "Google Gemini", id: "gemini-3.8-flash", label: "gemini-3.8-flash (fast · may hit 503 spikes)" },
+  { group: "Google Gemini", id: "gemini-3.5-flash", label: "gemini-3.5-flash (reliable fast fallback)" },
+  { group: "Google Gemini", id: "gemini-2.5-flash", label: "gemini-2.5-flash (legacy)" },
+  { group: "Anthropic Claude", id: "claude-sonnet-5-6", label: "claude-sonnet-5-6 (default)" },
+  { group: "Anthropic Claude", id: "claude-opus-5-6", label: "claude-opus-5-6" },
+  { group: "Anthropic Claude", id: "claude-haiku-5-5", label: "claude-haiku-5-5" },
+  { group: "Anthropic Claude", id: "claude-sonnet-4-6", label: "claude-sonnet-4-6" },
 ];
 
 export default function McpPage() {
@@ -149,12 +154,12 @@ export default function McpPage() {
     <div className="space-y-6">
       <div>
         <span className="font-mono text-[11px] uppercase tracking-wider text-[#71717a]">
-          13 Shared Tools · Stdio + Streamable HTTP
+          17 Shared Tools · Stdio + Streamable HTTP
         </span>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">MCP & Claude Console</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">MCP & AI Console</h1>
         <p className="mt-0.5 text-sm text-[#a1a1aa]">
           Connect Claude Desktop, Claude Code, or Antigravity directly to your 3 B2C product
-          profiles, diagnostic funnels, and discard-and-improve engine.
+          profiles, diagnostic funnels, GeeLark publisher, and discard-and-improve engine.
         </p>
       </div>
 
@@ -163,36 +168,50 @@ export default function McpPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-sky-300" />
-            <h2 className="text-sm font-medium">Claude Runtime & Loop Guardrails</h2>
+            <h2 className="text-sm font-medium">AI Runtime (Gemini / Claude) & Loop Guardrails</h2>
           </div>
           <Badge tone={aiStatus?.live ? "emerald" : "amber"}>
             {aiStatus?.live
-              ? `Live (${aiStatus.provider})`
+              ? `Live (${aiStatus.provider} · ${aiStatus.model})`
               : "No API Key — Local Grounded Fallback"}
           </Badge>
         </div>
 
         <p className="text-xs text-[#a1a1aa]">
-          Set <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">AI_GATEWAY_API_KEY</code> or{" "}
+          Set <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">GEMINI_API_KEY</code>{" "}
+          (or <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">GOOGLE_GENERATIVE_AI_API_KEY</code>),{" "}
+          <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">AI_GATEWAY_API_KEY</code>, or{" "}
           <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">ANTHROPIC_API_KEY</code>{" "}
           in <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">.env.local</code>{" "}
-          to switch live Claude generation on immediately. No restart beyond dev server reload needed.
+          and restart <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">npm run dev</code>.
+          If only a Gemini key is set, the engine auto-switches to{" "}
+          <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">gemini-4-hydrogen</code>{" "}
+          (with automatic fallback to <code className="rounded bg-[#1b1b22] px-1 py-0.5 font-mono text-[11px]">gemini-3.5-flash</code>).
         </p>
 
         {settings ? (
           <div className="grid gap-4 sm:grid-cols-4">
             <label className="space-y-1 text-xs">
-              <span className="text-[#a1a1aa]">Claude Model</span>
+              <span className="text-[#a1a1aa]">Active Model (Gemini / Claude)</span>
               <select
                 value={settings.claudeModel}
                 onChange={(e) => setSettings({ ...settings, claudeModel: e.target.value })}
                 className={INPUT_CLS}
               >
-                {CLAUDE_MODELS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
+                <optgroup label="Google Gemini">
+                  {AI_MODELS.filter((m) => m.group === "Google Gemini").map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Anthropic Claude">
+                  {AI_MODELS.filter((m) => m.group === "Anthropic Claude").map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
             <label className="space-y-1 text-xs">

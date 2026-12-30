@@ -1,5 +1,6 @@
 import { generateText, Output } from "ai";
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import {
   CREATIVE_FORMATS,
@@ -65,27 +66,75 @@ const HookBatchSchema = z.object({
   hooks: z.array(HookDraftSchema),
 });
 
-export function getClaudeRuntimeInfo(preferredModel?: string): {
-  live: boolean;
-  provider: "vercel_ai_gateway" | "anthropic_direct" | "local_heuristic";
-  modelId: string;
-} {
-  const modelId = preferredModel?.trim() || process.env.CLAUDE_MODEL?.trim() || "claude-sonnet-5-6";
-  if (process.env.AI_GATEWAY_API_KEY?.trim()) {
-    return { live: true, provider: "vercel_ai_gateway", modelId };
-  }
-  if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    return { live: true, provider: "anthropic_direct", modelId };
-  }
-  return { live: false, provider: "local_heuristic", modelId };
+export type AiProviderKind =
+  | "vercel_ai_gateway"
+  | "anthropic_direct"
+  | "google_gemini"
+  | "local_heuristic";
+
+export type AiEngineLabel = "claude" | "gemini" | "local_heuristic";
+
+export function getGeminiApiKey(): string {
+  return (
+    process.env.GEMINI_API_KEY?.trim() ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
+    ""
+  );
 }
 
-function resolveModel(modelId: string) {
-  if (process.env.AI_GATEWAY_API_KEY?.trim()) {
-    return `anthropic/${modelId}` as const;
+export function getClaudeRuntimeInfo(preferredModel?: string): {
+  live: boolean;
+  provider: AiProviderKind;
+  engine: AiEngineLabel;
+  modelId: string;
+} {
+  const defaultClaude = process.env.CLAUDE_MODEL?.trim() || "claude-sonnet-5-6";
+  const defaultGemini = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+  const requested = preferredModel?.trim() || defaultClaude;
+  const wantsGemini = requested.startsWith("gemini-");
+
+  const geminiKey = getGeminiApiKey();
+  const hasGateway = Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
+  const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+
+  if (wantsGemini) {
+    if (geminiKey) {
+      return { live: true, provider: "google_gemini", engine: "gemini", modelId: requested };
+    }
+    if (hasGateway) {
+      return { live: true, provider: "vercel_ai_gateway", engine: "gemini", modelId: requested };
+    }
+    if (hasAnthropic) {
+      return { live: true, provider: "anthropic_direct", engine: "claude", modelId: defaultClaude };
+    }
+    return { live: false, provider: "local_heuristic", engine: "local_heuristic", modelId: requested };
+  }
+
+  if (hasGateway) {
+    return { live: true, provider: "vercel_ai_gateway", engine: "claude", modelId: requested };
+  }
+  if (hasAnthropic) {
+    return { live: true, provider: "anthropic_direct", engine: "claude", modelId: requested };
+  }
+  // Auto-activate Gemini if only a Gemini key is configured in .env.local
+  if (geminiKey) {
+    return { live: true, provider: "google_gemini", engine: "gemini", modelId: defaultGemini };
+  }
+  return { live: false, provider: "local_heuristic", engine: "local_heuristic", modelId: requested };
+}
+
+function resolveModel(runtime: ReturnType<typeof getClaudeRuntimeInfo>) {
+  if (runtime.provider === "google_gemini") {
+    const google = createGoogleGenerativeAI({ apiKey: getGeminiApiKey() });
+    return google(runtime.modelId);
+  }
+  if (runtime.provider === "vercel_ai_gateway") {
+    return runtime.modelId.startsWith("gemini-")
+      ? (`google/${runtime.modelId}` as const)
+      : (`anthropic/${runtime.modelId}` as const);
   }
   const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  return anthropic(modelId);
+  return anthropic(runtime.modelId);
 }
 
 function sanitizeDraftToHookInput(params: {
@@ -96,7 +145,7 @@ function sanitizeDraftToHookInput(params: {
   generation: number;
   mutationAxis: MutationAxis;
   mutationNote: string;
-  generatedBy: "claude" | "local_heuristic";
+  generatedBy: AiEngineLabel;
   sourceRefId: string | null;
   evidenceTier: number;
 }): Omit<UgcHook, "id" | "createdAt" | "updatedAt"> {
@@ -201,7 +250,7 @@ ${retiredKeys || "- None retired yet"}
 
 const SYSTEM_PROMPT = `You are an expert B2C performance creative strategist following the marketingskills ad-creative, hook-system, and short-form-video-specs playbooks.
 Hard rules:
-1. A video hook has THREE non-duplicating components: visualAction (0-3s action), spokenLine (first spoken words opening a loop), captionText (short sound-off anchor overlay inside TikTok/Reels safe zone 720x1200). Spoken line and caption MUST do different jobs, never repeat each other.
+1. A video hook has THREE non-duplicating components: visualAction (0-3s action), spokenLine (first spoken words opening a loop), captionText (short sound-off anchor overlay inside Reels/Shorts safe zone 720x1200). Spoken line and caption MUST do different jobs, never repeat each other.
 2. Zero AI tells: never write "It's not X, it's Y", negation lists ("no X, no Y, no Z"), self-answered questions ("The result?"), colon reveals ("Here's the secret:"), em dashes (—), "Stop scrolling", "POV:" generic bait, "game-changer", or "Get started today".
 3. Write an onRampScript (seconds 3-15) that logically continues the hook's exact premise before mentioning the product pitch.
 4. Ground every claim in the supplied profile and customer quotes. Never invent testimonials, percentages, clinical results, or unverified features.
@@ -391,6 +440,33 @@ function localGenerateHookDrafts(params: {
   return { hooks: results, engine: "local_heuristic" };
 }
 
+async function generateWithGeminiFallback<T>(params: {
+  runtime: ReturnType<typeof getClaudeRuntimeInfo>;
+  run: (rt: ReturnType<typeof getClaudeRuntimeInfo>) => Promise<T>;
+}): Promise<{ result: T; usedModelId: string }> {
+  const candidates =
+    params.runtime.provider === "google_gemini"
+      ? Array.from(new Set([params.runtime.modelId, "gemini-3.5-flash"]))
+      : [params.runtime.modelId];
+
+  let lastErr: unknown;
+  for (const modelId of candidates) {
+    try {
+      const rt = { ...params.runtime, modelId };
+      const result = await params.run(rt);
+      return { result, usedModelId: modelId };
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (candidates.length > 1 && modelId !== candidates[candidates.length - 1]) {
+        console.warn(`Gemini model ${modelId} failed (${msg.slice(0, 120)}); retrying fallback...`);
+        continue;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 export async function generateHookBatch(params: {
   product: ProductProfile;
   inputs: GroundedInput[];
@@ -402,7 +478,7 @@ export async function generateHookBatch(params: {
   modelId?: string;
 }): Promise<{
   hooks: Omit<UgcHook, "id" | "createdAt" | "updatedAt">[];
-  engine: "claude" | "local_heuristic";
+  engine: AiEngineLabel;
 }> {
   const runtime = getClaudeRuntimeInfo(params.modelId);
   const count = Math.min(Math.max(1, params.count), 8);
@@ -423,11 +499,15 @@ Generate exactly ${count} DISTINCT UGC video hook concepts for ${params.platform
 Maximize matrix diversity across different segments, motivations, formats (from: ${allowedFormats.join(", ")}), and opening moves (from: ${HOOK_OPENING_MOVES.map((m) => m.id).join(", ")}).
 Provide 4-5 storyboard beats per hook totaling 15-35s inside 1080x1920 safe zone (y=220..1420).`;
 
-    const result = await generateText({
-      model: resolveModel(runtime.modelId),
-      system: SYSTEM_PROMPT,
-      prompt,
-      output: Output.object({ schema: HookBatchSchema }),
+    const { result, usedModelId } = await generateWithGeminiFallback({
+      runtime,
+      run: (rt) =>
+        generateText({
+          model: resolveModel(rt),
+          system: SYSTEM_PROMPT,
+          prompt,
+          output: Output.object({ schema: HookBatchSchema }),
+        }),
     });
 
     const hooks = result.output.hooks.slice(0, count).map((draft) =>
@@ -438,15 +518,15 @@ Provide 4-5 storyboard beats per hook totaling 15-35s inside 1080x1920 safe zone
         parentHookId: null,
         generation: 1,
         mutationAxis: "none",
-        mutationNote: "Gen 1 batch generated by Claude",
-        generatedBy: "claude",
+        mutationNote: `Gen 1 batch generated by ${runtime.engine === "gemini" ? `Gemini (${usedModelId})` : `Claude (${usedModelId})`}`,
+        generatedBy: runtime.engine,
         sourceRefId: null,
         evidenceTier: params.inputs.length > 0 ? 2 : 6,
       })
     );
-    return { hooks, engine: "claude" };
+    return { hooks, engine: runtime.engine };
   } catch (err) {
-    console.warn("Claude generation failed, falling back to local grounded engine:", err);
+    console.warn(`${runtime.engine} generation failed, falling back to local grounded engine:`, err);
     return localGenerateHookDrafts({ ...params, count });
   }
 }
@@ -462,7 +542,7 @@ export async function mutateWinningHook(params: {
   modelId?: string;
 }): Promise<{
   hook: Omit<UgcHook, "id" | "createdAt" | "updatedAt">;
-  engine: "claude" | "local_heuristic";
+  engine: AiEngineLabel;
 }> {
   const { parent, product, axis, reason } = params;
   const effectiveAxis: MutationAxis = axis === "none" ? "opening_move" : axis;
@@ -484,11 +564,15 @@ TASK: Generate EXACTLY 1 next-generation mutation (Gen ${parent.generation + 1})
 SINGLE-VARIABLE RULE: Mutate ONLY "${effectiveAxis}" while keeping the winning core promise, product facts, and segment locked.
 Why we are mutating: ${reason}`;
 
-      const result = await generateText({
-        model: resolveModel(runtime.modelId),
-        system: SYSTEM_PROMPT,
-        prompt,
-        output: Output.object({ schema: z.object({ hook: HookDraftSchema }) }),
+      const { result } = await generateWithGeminiFallback({
+        runtime,
+        run: (rt) =>
+          generateText({
+            model: resolveModel(rt),
+            system: SYSTEM_PROMPT,
+            prompt,
+            output: Output.object({ schema: z.object({ hook: HookDraftSchema }) }),
+          }),
       });
 
       return {
@@ -500,14 +584,14 @@ Why we are mutating: ${reason}`;
           generation: parent.generation + 1,
           mutationAxis: effectiveAxis,
           mutationNote: `Gen ${parent.generation + 1} mutated ${effectiveAxis} from ${parent.id}: ${reason}`,
-          generatedBy: "claude",
+          generatedBy: runtime.engine,
           sourceRefId: parent.sourceRefId,
           evidenceTier: 1,
         }),
-        engine: "claude",
+        engine: runtime.engine,
       };
     } catch (err) {
-      console.warn("Claude mutation failed, falling back to local heuristic:", err);
+      console.warn(`${runtime.engine} mutation failed, falling back to local heuristic:`, err);
     }
   }
 

@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { getWorkspaceOverview } from "@/lib/db/repository";
+import { getClaudeRuntimeInfo } from "@/lib/ai/claude-engine";
 
 export async function GET() {
   await connection();
   const overview = getWorkspaceOverview();
-  const hasGateway = Boolean(process.env.AI_GATEWAY_API_KEY?.trim());
-  const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  const runtime = getClaudeRuntimeInfo(overview.settings.claudeModel);
   return NextResponse.json({
     ...overview,
     aiStatus: {
-      live: hasGateway || hasAnthropic,
-      provider: hasGateway ? "vercel_ai_gateway" : hasAnthropic ? "anthropic_direct" : "local_heuristic",
-      model: overview.settings.claudeModel,
+      live: runtime.live,
+      provider: runtime.provider,
+      engine: runtime.engine,
+      model: runtime.modelId,
     },
   });
 }

@@ -9,6 +9,7 @@ import {
   GitBranch,
   Loader2,
   Plus,
+  Smartphone,
   Sparkles,
   Trash2,
   Trophy,
@@ -16,6 +17,7 @@ import {
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { Badge, EmptyState, Panel } from "@/components/ui";
 import { SafeZonePreview } from "@/components/SafeZonePreview";
+import { VideoPromptsPanel } from "@/components/VideoPromptsPanel";
 import { CREATIVE_FORMATS, FORMAT_BY_ID, OPENING_MOVE_BY_ID, format1080pBriefBlock } from "@/lib/marketing/catalog";
 import type { HookStatus, MutationAxis, Platform, UgcHook } from "@/lib/types";
 
@@ -35,7 +37,7 @@ export default function StudioPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | HookStatus>("all");
   const [genCount, setGenCount] = useState(4);
   const [platformOverride, setPlatformOverride] = useState<Platform | null>(null);
-  const platform: Platform = platformOverride ?? activeProduct?.primaryPlatform ?? "tiktok";
+  const platform: Platform = platformOverride ?? activeProduct?.primaryPlatform ?? "instagram_reels";
   const [selectedFormats, setSelectedFormats] = useState<string[]>([
     "reaction_demo",
     "founder_story",
@@ -98,7 +100,11 @@ export default function StudioPage() {
       if (res.ok) {
         setNotice(
           `Generated ${data.hooks.length} grounded hooks via ${
-            data.engine === "claude" ? "Claude Live" : "Local Grounded Fallback"
+            data.engine === "gemini"
+              ? "Gemini Live"
+              : data.engine === "claude"
+                ? "Claude Live"
+                : "Local Grounded Fallback"
           }.`
         );
         await loadHooks();
@@ -147,7 +153,11 @@ export default function StudioPage() {
       if (res.ok) {
         setNotice(
           `Created Gen ${data.hook.generation} mutation (${mutateAxis}) via ${
-            data.engine === "claude" ? "Claude Live" : "Local Engine"
+            data.engine === "gemini"
+              ? "Gemini Live"
+              : data.engine === "claude"
+                ? "Claude Live"
+                : "Local Engine"
           }.`
         );
         await loadHooks();
@@ -232,10 +242,10 @@ export default function StudioPage() {
                 onChange={(e) => setPlatformOverride(e.target.value as Platform)}
                 className="rounded-lg border border-[#2a2a35] bg-[#0b0b0f] px-3 py-2 text-xs text-[#f4f4f5]"
               >
-                <option value="tiktok">TikTok</option>
                 <option value="instagram_reels">IG Reels</option>
-                <option value="meta_feed">Meta Feed</option>
                 <option value="youtube_shorts">YT Shorts</option>
+                <option value="meta_feed">Meta Feed</option>
+                <option value="tiktok">TikTok</option>
               </select>
             </label>
             <label className="space-y-1 text-[11px] text-[#a1a1aa]">
@@ -392,7 +402,13 @@ export default function StudioPage() {
                     <Badge tone={STATUS_TONE[selected.status]}>{selected.status}</Badge>
                     <Badge tone="sky">{FORMAT_BY_ID.get(selected.formatId)?.name ?? selected.formatId}</Badge>
                     <Badge tone="neutral">{selected.productionTier} · Evidence T{selected.evidenceTier}</Badge>
-                    <Badge tone="neutral">{selected.generatedBy === "claude" ? "Claude" : "Local"}</Badge>
+                    <Badge tone="neutral">
+                      {selected.generatedBy === "gemini"
+                        ? "Gemini"
+                        : selected.generatedBy === "claude"
+                          ? "Claude"
+                          : "Local"}
+                    </Badge>
                   </div>
                   <h2 className="mt-2 text-base font-semibold text-[#f4f4f5]">
                     {selected.captionText}
@@ -403,14 +419,23 @@ export default function StudioPage() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => copyBrief(selected)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#2c2c38] bg-[#16161d] px-2.5 py-1.5 text-[11px] text-[#e4e4e7] hover:border-emerald-500/40"
-                >
-                  <Clipboard className="h-3 w-3" />
-                  Copy Brief
-                </button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/geelark?hookId=${selected.id}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                  >
+                    <Smartphone className="h-3 w-3" />
+                    Send to GeeLark
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => copyBrief(selected)}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#2c2c38] bg-[#16161d] px-2.5 py-1.5 text-[11px] text-[#e4e4e7] hover:border-emerald-500/40"
+                  >
+                    <Clipboard className="h-3 w-3" />
+                    Copy Brief
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
@@ -481,6 +506,9 @@ export default function StudioPage() {
                   </ul>
                 )}
               </div>
+
+              {/* AI Video Prompt Generator (9:16 1080x1920) */}
+              <VideoPromptsPanel hook={selected} product={activeProduct} />
 
               {/* Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#23232a] pt-4">

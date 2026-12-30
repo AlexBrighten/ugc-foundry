@@ -199,7 +199,7 @@ export interface UgcHook {
   discardReason: string | null;
   failureStage: FailureStage | null;
   retiredPatternKey: string | null;
-  generatedBy: "claude" | "local_heuristic" | "manual";
+  generatedBy: "claude" | "gemini" | "local_heuristic" | "manual";
   createdAt: string;
   updatedAt: string;
 }
@@ -313,7 +313,7 @@ export interface EvolutionRun {
   id: string;
   productId: string;
   mode: "dry_run" | "applied";
-  engine: "claude" | "local_heuristic";
+  engine: "claude" | "gemini" | "local_heuristic";
   evaluatedCount: number;
   discardedHookIds: string[];
   winnerHookIds: string[];
@@ -362,4 +362,65 @@ export interface AppSettings {
   minImpressionsToJudge: number;
   maxIterationsPerRun: number;
   updatedAt: string;
+}
+
+export type GeelarkTaskStatus =
+  | "draft"
+  | "dry_run"
+  | "uploading"
+  | "waiting"
+  | "executing"
+  | "succeeded"
+  | "failed"
+  | "canceled";
+
+export interface GeelarkProfile {
+  id: string;
+  productId: string;
+  platform: Platform;
+  phoneId: string;
+  phoneName: string;
+  proxyRegion: string;
+  isActive: boolean;
+  lastSyncedAt: string;
+}
+
+export interface GeelarkTask {
+  id: string;
+  productId: string;
+  hookId: string;
+  phoneId: string;
+  platform: Platform;
+  endpointPath: string;
+  taskId: string | null;
+  traceId: string;
+  resourceUrl: string;
+  width: number | null;
+  height: number | null;
+  codec: string | null;
+  fileSizeBytes: number | null;
+  durationSec: number | null;
+  caption: string;
+  ftcDisclosure: string;
+  scheduledAt: string | null;
+  status: GeelarkTaskStatus;
+  dryRun: boolean;
+  lastError: string | null;
+  rawResponse: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GeelarkMediaCheck {
+  ok: boolean;
+  probed: boolean;
+  width: number | null;
+  height: number | null;
+  codec: string | null;
+  pixelFormat: string | null;
+  durationSec: number | null;
+  fileSizeBytes: number | null;
+  bitrateMbps: number | null;
+  errors: string[];
+  warnings: string[];
 }

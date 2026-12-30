@@ -26,7 +26,8 @@ export interface ProductSummary {
 
 export interface AiStatus {
   live: boolean;
-  provider: "vercel_ai_gateway" | "anthropic_direct" | "local_heuristic";
+  provider: "vercel_ai_gateway" | "anthropic_direct" | "google_gemini" | "local_heuristic";
+  engine?: "claude" | "gemini" | "local_heuristic";
   model: string;
 }
 

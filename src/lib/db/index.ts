@@ -35,7 +35,7 @@ function initSchema(db: DatabaseSync) {
       hard_floor_roas REAL NOT NULL DEFAULT 1.5,
       monthly_budget REAL NOT NULL DEFAULT 0,
       daily_budget REAL NOT NULL DEFAULT 0,
-      primary_platform TEXT NOT NULL DEFAULT 'tiktok',
+      primary_platform TEXT NOT NULL DEFAULT 'instagram_reels',
       landing_page_url TEXT NOT NULL DEFAULT '',
       approved_cta TEXT NOT NULL DEFAULT '',
       account_state TEXT NOT NULL DEFAULT 'exploration',
@@ -81,7 +81,7 @@ function initSchema(db: DatabaseSync) {
       mutation_axis TEXT NOT NULL DEFAULT 'none',
       mutation_note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'draft',
-      platform TEXT NOT NULL DEFAULT 'tiktok',
+      platform TEXT NOT NULL DEFAULT 'instagram_reels',
       format_id TEXT NOT NULL,
       format_tier TEXT NOT NULL DEFAULT 'A',
       production_tier TEXT NOT NULL DEFAULT 'T2',
@@ -119,7 +119,7 @@ function initSchema(db: DatabaseSync) {
       hook_id TEXT NOT NULL,
       window_start TEXT NOT NULL,
       window_end TEXT NOT NULL,
-      platform TEXT NOT NULL DEFAULT 'tiktok',
+      platform TEXT NOT NULL DEFAULT 'instagram_reels',
       spend REAL NOT NULL DEFAULT 0,
       impressions INTEGER NOT NULL DEFAULT 0,
       reach INTEGER NOT NULL DEFAULT 0,
@@ -237,6 +237,46 @@ function initSchema(db: DatabaseSync) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS geelark_profiles (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      phone_id TEXT NOT NULL UNIQUE,
+      phone_name TEXT NOT NULL DEFAULT '',
+      proxy_region TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      last_synced_at TEXT NOT NULL,
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS geelark_tasks (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      hook_id TEXT NOT NULL,
+      phone_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      endpoint_path TEXT NOT NULL DEFAULT '',
+      task_id TEXT,
+      trace_id TEXT NOT NULL,
+      resource_url TEXT NOT NULL DEFAULT '',
+      width INTEGER,
+      height INTEGER,
+      codec TEXT,
+      file_size_bytes INTEGER,
+      duration_sec REAL,
+      caption TEXT NOT NULL DEFAULT '',
+      ftc_disclosure TEXT NOT NULL DEFAULT '',
+      scheduled_at TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
+      dry_run INTEGER NOT NULL DEFAULT 1,
+      last_error TEXT,
+      raw_response_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+      FOREIGN KEY (hook_id) REFERENCES ugc_hooks(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_inputs_product ON grounded_inputs(product_id);
     CREATE INDEX IF NOT EXISTS idx_hooks_product ON ugc_hooks(product_id);
     CREATE INDEX IF NOT EXISTS idx_hooks_status ON ugc_hooks(product_id, status);
@@ -244,6 +284,10 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_metrics_product ON metric_snapshots(product_id);
     CREATE INDEX IF NOT EXISTS idx_exp_product ON experiments(product_id);
     CREATE INDEX IF NOT EXISTS idx_learnings_product ON learnings(product_id);
+    CREATE INDEX IF NOT EXISTS idx_geelark_profiles_product ON geelark_profiles(product_id);
+    CREATE INDEX IF NOT EXISTS idx_geelark_tasks_product ON geelark_tasks(product_id);
+    CREATE INDEX IF NOT EXISTS idx_geelark_tasks_hook ON geelark_tasks(hook_id);
+    CREATE INDEX IF NOT EXISTS idx_geelark_tasks_task_id ON geelark_tasks(task_id);
   `);
 
   const now = new Date().toISOString();

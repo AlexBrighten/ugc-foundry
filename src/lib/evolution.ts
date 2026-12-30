@@ -169,7 +169,7 @@ export async function executeEvolutionCycle(params: {
   const learnings = listLearnings(product.id);
   const discardedHooks = listHooks(product.id, "discarded");
   const createdHooks: UgcHook[] = [];
-  let engineUsed: "claude" | "local_heuristic" = "local_heuristic";
+  let engineUsed: "claude" | "gemini" | "local_heuristic" = "local_heuristic";
 
   for (const item of plan.toMutate) {
     const mutated = await mutateWinningHook({

@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/funnel", label: "Funnel Diagnostics", icon: Filter },
   { href: "/experiments", label: "Experiments Lab", icon: Beaker },
   { href: "/engine", label: "Evolution Engine", icon: RefreshCw },
+  { href: "/geelark", label: "GeeLark", icon: Smartphone },
   { href: "/mcp", label: "MCP & Claude", icon: Cpu },
 ];
 
@@ -191,7 +193,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aiStatus?.live ? "bg-emerald-400" : "bg-amber-400"
               )}
             />
-            <span>{aiStatus?.live ? "Claude Live" : "Local Engine"}</span>
+            <span>
+              {aiStatus?.live
+                ? aiStatus.engine === "gemini" || aiStatus.provider === "google_gemini"
+                  ? "Gemini Live"
+                  : "Claude Live"
+                : "Local Engine"}
+            </span>
           </div>
           <Link href="/mcp" className="font-mono text-[10px] text-[#71717a] hover:text-[#f4f4f5]">
             config
